@@ -16,6 +16,7 @@ import AddNode from "./components/inventory/node/add-node";
 import Dashboard from "./pages/dashboard";
 import Scheduler from "./pages/scheduler";
 import AddGateway from "./components/inventory/gateway/add-gateway";
+import { useEffect, useState, type ReactNode } from "react";
 
 
 
@@ -26,64 +27,97 @@ function InvalidRoute() {
   return <Navigate to="/not-found" replace />;
 }
 
+// 1. Device Block Component
+function DeviceGuard({ children }: { children: ReactNode }) {
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const checkDevice = () => {
+      const isSmallScreen = window.innerWidth < 1024; // Less than desktop screen width
+      const isMobileUA = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+      setIsMobile(isSmallScreen || isMobileUA);
+    };
+
+    checkDevice();
+    window.addEventListener("resize", checkDevice);
+    return () => window.removeEventListener("resize", checkDevice);
+  }, []);
+
+  if (isMobile) {
+    return (
+      <div className="flex flex-col items-center justify-center h-screen w-screen p-6 text-center font-sans bg-slate-50 dark:bg-slate-900 text-slate-900 dark:text-slate-100">
+        <h1 className="text-2xl font-bold mb-2">Desktop Only</h1>
+        <p className="text-slate-500 max-w-sm">
+          This system dashboard is only optimized for laptops and desktop computers. Please switch devices to continue.
+        </p>
+      </div>
+    );
+  }
+
+  return children;
+}
+
 function App() {
   return (
     <NuqsAdapter>
-      <AuthProvider>
-        <Toaster
-          position="top-right"
-          richColors
-          closeButton
-          toastOptions={{
-            classNames: {
-              toast: "toast",
-              title: "title",
-              description: "description",
-              actionButton: "action-button",
-              cancelButton: "cancel-button",
-              closeButton: "close-button"
-            }
-          }}
-        />
-        <BrowserRouter>
-          <Routes>
-            {/* Public routes */}
-            <Route path="/login" element={<Login />} />
-            <Route path="/not-found" element={<NotFound />} />
-            {/* Authenticated routes - with sidebar */}
-            <Route
-              path="/*"
-              element={
-                <ProtectedRoute>
-                  <div className="flex flex-col h-screen overflow-hidden">
-                    {/* header */}
-                    <Header />
-                    <main className="w-full flex-1 overflow-y-auto relative outline-none">
-                      <Routes>
-                  
-                        <Route path="/dashboard" element={<Dashboard />} />
-                        <Route path="/schedule" element={<Scheduler />} />
-                        <Route path="/inventory" element={<Inventory />} />
-                        <Route path="/inventory/:id" element={<DeviceDetails  />} />
-                        <Route path="/inventory/device/:id" element={<InstalledDeviceDetails />} />
-                        <Route path="/inventory/add-light" element={<AddLight />} />
-                        <Route path="/inventory/add-node" element={<AddNode />} />
-                        <Route path="/inventory/add-gateway" element={<AddGateway />} />
-                        {/* Catch all route for invalid URLs */}
-                        <Route path="*" element={<InvalidRoute />} />
-                      </Routes>
-                    </main>
-                  </div>
-                </ProtectedRoute>
+      {/* 2. Wrapped the inside content with DeviceGuard */}
+      <DeviceGuard>
+        <AuthProvider>
+          <Toaster
+            position="top-right"
+            richColors
+            closeButton
+            toastOptions={{
+              classNames: {
+                toast: "toast",
+                title: "title",
+                description: "description",
+                actionButton: "action-button",
+                cancelButton: "cancel-button",
+                closeButton: "close-button"
               }
-            />
+            }}
+          />
+          <BrowserRouter>
+            <Routes>
+              {/* Public routes */}
+              <Route path="/login" element={<Login />} />
+              <Route path="/not-found" element={<NotFound />} />
+              {/* Authenticated routes - with sidebar */}
+              <Route
+                path="/*"
+                element={
+                  <ProtectedRoute>
+                    <div className="flex flex-col h-screen overflow-hidden">
+                      {/* header */}
+                      <Header />
+                      <main className="w-full flex-1 overflow-y-auto relative outline-none">
+                        <Routes>
 
-            {/* Redirect root to login */}
-            <Route path="/" element={<Navigate to="/dashboard" replace />} />
-          </Routes>
-        </BrowserRouter>
-      </AuthProvider>
-    </NuqsAdapter>
+                          <Route path="/dashboard" element={<Dashboard />} />
+                          <Route path="/schedule" element={<Scheduler />} />
+                          <Route path="/inventory" element={<Inventory />} />
+                          <Route path="/inventory/:id" element={<DeviceDetails />} />
+                          <Route path="/inventory/device/:id" element={<InstalledDeviceDetails />} />
+                          <Route path="/inventory/add-light" element={<AddLight />} />
+                          <Route path="/inventory/add-node" element={<AddNode />} />
+                          <Route path="/inventory/add-gateway" element={<AddGateway />} />
+                          {/* Catch all route for invalid URLs */}
+                          <Route path="*" element={<InvalidRoute />} />
+                        </Routes>
+                      </main>
+                    </div>
+                  </ProtectedRoute>
+                }
+              />
+
+              {/* Redirect root to login */}
+              <Route path="/" element={<Navigate to="/dashboard" replace />} />
+            </Routes>
+          </BrowserRouter>
+        </AuthProvider>
+      </DeviceGuard>
+    </NuqsAdapter >
   );
 }
 

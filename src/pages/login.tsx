@@ -79,7 +79,7 @@ const Login = () => {
         toast.success("Login successful");
         
         // Redirect to dashboard/home
-        navigate("/inventory", { replace: true });
+        navigate("/dashboard", { replace: true });
       } else {
         // Invalid credentials
         toast.error("Invalid email or password");
