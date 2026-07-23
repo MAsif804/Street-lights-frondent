@@ -84,6 +84,8 @@ interface LiveState {
   sendPower: (id: string, watts: number) => Promise<boolean>;
   broadcastPower: (watts: number) => Promise<boolean>;
   setNodeType: (id: string, type: "node" | "transformer") => Promise<boolean>;
+  /** Link (gatewayId) or unlink (null) a transformer to a gateway. */
+  setNodeGateway: (id: string, gatewayId: string | null) => Promise<boolean>;
   saveGlobalSchedule: (onTime: string | null, offTime: string | null) => Promise<boolean>;
   saveNodeSchedule: (id: string, onTime: string | null, offTime: string | null) => Promise<boolean>;
   clearNodeSchedule: (id: string) => Promise<boolean>;
@@ -337,6 +339,14 @@ export const useLiveStore = create<LiveState>()((set, get) => {
       if (!supabase) return false;
       set((s) => (s.nodes[id] ? { nodes: { ...s.nodes, [id]: { ...s.nodes[id], type } } } : {}));
       const { error } = await supabase.from("nodes").update({ type }).eq("id", id);
+      return !error;
+    },
+
+    setNodeGateway: async (id, gatewayId) => {
+      if (!supabase) return false;
+      // Optimistic — so useRealGateways().linkedNodes updates before the echo.
+      set((s) => (s.nodes[id] ? { nodes: { ...s.nodes, [id]: { ...s.nodes[id], gateway_id: gatewayId } } } : {}));
+      const { error } = await supabase.from("nodes").update({ gateway_id: gatewayId }).eq("id", id);
       return !error;
     },
 

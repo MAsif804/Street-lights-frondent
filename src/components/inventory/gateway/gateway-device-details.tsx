@@ -1,4 +1,4 @@
-import { ArrowLeft, Sun, Zap, X, Plus } from "lucide-react";
+import { ArrowLeft, X, Plus } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -7,6 +7,9 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import DateInput from "@/components/ui/date-input";
 import NodeDialog from "@/components/common/node-dialog";
+import { toast } from "sonner";
+import { useLiveStore } from "@/store/liveStore";
+import type { RealNode } from "@/lib/use-real-nodes";
 
 
 const cluster = [
@@ -43,7 +46,36 @@ const GatewayDeviceDetails = ({ unitData, getUnitId }: LightsDeviceDetailsProps)
     const [lastMaintenance, setLastMaintenance] = useState(unitData.lastmaintenance);
     const [status, setStatus] = useState(unitData.status);
     const [isNodeDialogOpen, setIsNodeDialogOpen] = useState(false);
+    const setNodeGateway = useLiveStore((s) => s.setNodeGateway);
+    const gatewayId = getUnitId();
 
+    // Link the transformers picked in the dialog to this gateway (persists
+    // nodes.gateway_id). The live store then refreshes the linked list.
+    const handleLinkNodes = async (selectedNodes: RealNode[]) => {
+        if (selectedNodes.length === 0) return;
+        const results = await Promise.all(
+            selectedNodes.map((n) => setNodeGateway(n.nodeid, gatewayId))
+        );
+        const ok = results.filter(Boolean).length;
+        if (ok === 0) {
+            toast.error("Failed to link transformer(s).");
+        } else {
+            toast.success(`Linked ${ok} transformer${ok > 1 ? "s" : ""} to ${gatewayId}.`);
+        }
+    };
+
+    // Unlink a single transformer from this gateway (clears nodes.gateway_id).
+    const handleUnlinkNode = async (nodeId: string) => {
+        const ok = await setNodeGateway(nodeId, null);
+        if (ok) {
+            toast.success(`Removed ${nodeId} from ${gatewayId}.`);
+        } else {
+            toast.error("Failed to remove transformer.");
+        }
+    };
+
+    // Demo/sample data — the backend has no gateway log/telemetry stream yet.
+    // Surfaced behind a "Demo Data" badge so it isn't mistaken for live output.
     const mockTerminalLogs = [
         { time: "11:20:26", level: "INFO", source: "[SYSTEM]", message: "Terminal session started" },
         { time: "11:20:27", level: "INFO", source: "[GATEWAY]", message: "Connecting to ND1CNST gateway..." },
@@ -281,14 +313,15 @@ const GatewayDeviceDetails = ({ unitData, getUnitId }: LightsDeviceDetailsProps)
                                 <div className="flex flex-col gap-4">
                                     <h4 className="text-[14px] font-medium text-[#3F4A53]">Transformers</h4>
                                     <div className="flex flex-col gap-5">
-                                        {[1, 2, 3, 4].map((_, idx) => (
+                                        {(unitData.linkeddevice?.node?.length ?? 0) > 0 ? (
+                                            unitData.linkeddevice.node.map((nodeId: string, idx: number) => (
                                             <div key={idx} className="flex items-center gap-[10px] w-full">
                                                 <div className="flex flex-1 items-center justify-between px-[16px] py-[12px] border border-[#D2DAE1] rounded-[8px] bg-white relative">
                                                     <span className="absolute -top-2.5 left-3 bg-white px-1.5 text-[12px] font-medium text-[#52616D] border border-[#D2DAE1] rounded-[3px]">Transformer</span>
                                                     <div className="flex items-center gap-2 mt-2">
                                                         <div className="flex items-center gap-1.5 px-[10px] py-[4px] rounded-full bg-[#E6FFEC] border border-[#D2FFDD]">
                                                             <img src="/node-button.svg" alt="node" />
-                                                            <span className="text-[13px] font-bold text-[#16A34A]">ND1CNST</span>
+                                                            <span className="text-[13px] font-bold text-[#16A34A]">{nodeId}</span>
                                                         </div>
                                                     </div>
                                                     <div className="flex items-center gap-3">
@@ -298,11 +331,16 @@ const GatewayDeviceDetails = ({ unitData, getUnitId }: LightsDeviceDetailsProps)
                                                         </div>
                                                     </div>
                                                 </div>
-                                                <div className="size-[28px] flex items-center justify-center rounded-full bg-[#F5F5F5] cursor-pointer hover:bg-[#FEE2E2] group transition-colors">
+                                                <div
+                                                    onClick={() => void handleUnlinkNode(nodeId)}
+                                                    className="size-[28px] flex items-center justify-center rounded-full bg-[#F5F5F5] cursor-pointer hover:bg-[#FEE2E2] group transition-colors">
                                                     <X className="size-4 text-[#9CA3AF] group-hover:text-[#EF4444]" />
                                                 </div>
                                             </div>
-                                        ))}
+                                            ))
+                                        ) : (
+                                            <span className="text-[13px] text-[#989FA4] font-Inter">No transformers linked yet</span>
+                                        )}
                                     </div>
                                 </div>
                             </div>
@@ -439,27 +477,20 @@ const GatewayDeviceDetails = ({ unitData, getUnitId }: LightsDeviceDetailsProps)
                                     Linked Devices
                                 </span>
                                 <div className="flex flex-col gap-3 mt-4">
-                                    {[1, 2, 3, 4].map((_, idx) => (
-                                        <div key={idx} className="flex gap-[20px] px-3 py-2 items-center rounded-[50px] border border-[#D2DAE1] w-fit">
-                                            <div className="flex items-center gap-1.5 ">
-                                                <div className="flex items-center gap-1.5 px-2 py-1 rounded-full bg-[#E6FFEC] border border-[#D2FFDD]">
-                                                    <img src='/node-button.svg' alt="light" />
-                                                    <span className="text-[12px] font-bold text-[#149A36]">ND1CNST</span>
+                                    {(unitData.linkeddevice?.node?.length ?? 0) > 0 ? (
+                                        unitData.linkeddevice.node.map((nodeId: string, idx: number) => (
+                                            <div key={idx} className="flex gap-[20px] px-3 py-2 items-center rounded-[50px] border border-[#D2DAE1] w-fit">
+                                                <div className="flex items-center gap-1.5 ">
+                                                    <div className="flex items-center gap-1.5 px-2 py-1 rounded-full bg-[#E6FFEC] border border-[#D2FFDD]">
+                                                        <img src='/node-button.svg' alt="transformer" />
+                                                        <span className="text-[12px] font-bold text-[#149A36]">{nodeId}</span>
+                                                    </div>
                                                 </div>
                                             </div>
-                                            <div className="h-[24px] w-px bg-[#ECECEC]" />
-                                            <div className="flex items-center gap-2">
-                                                <div className="flex items-center gap-1">
-                                                    <Sun className="size-3.5 text-[#6B7280]" />
-                                                    <span className="text-[12px] font-Roboto font-medium text-[#6B7280]">2 Lights</span>
-                                                </div>
-                                                <div className="flex items-center gap-1">
-                                                    <Zap className="size-3.5 text-[#6B7280]" />
-                                                    <span className="text-[12px] font-Roboto font-medium text-[#6B7280]">5.9 A</span>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    ))}
+                                        ))
+                                    ) : (
+                                        <span className="text-[13px] text-[#989FA4] font-Inter">No transformers linked to this gateway</span>
+                                    )}
                                 </div>
                             </div>
                         </div>
@@ -494,7 +525,8 @@ const GatewayDeviceDetails = ({ unitData, getUnitId }: LightsDeviceDetailsProps)
                     <div className="flex flex-col gap-0 rounded-[12px] border border-[#E4E4E5] bg-white h-[650px] shadow-sm overflow-hidden animate-in fade-in slide-in-from-right-4 duration-300">
                         <div className="flex items-center justify-between px-4 py-3 border-b border-[#E4E4E5]">
                             <div className="flex items-center gap-2">
-                                <span className="text-[14px] font-bold text-[#111827]">{"<_ Gateway Terminal - ND1CNST"}</span>
+                                <span className="text-[14px] font-bold text-[#111827]">{`<_ Gateway Terminal - ${getUnitId()}`}</span>
+                                <span className="px-2 py-0.5 rounded-full bg-[#FEF3C7] text-[#92400E] text-[10px] font-semibold uppercase tracking-wide border border-[#FDE68A]">Demo Data</span>
                             </div>
                             <X
                                 onClick={() => setIsTerminalOpen(false)}
@@ -526,6 +558,7 @@ const GatewayDeviceDetails = ({ unitData, getUnitId }: LightsDeviceDetailsProps)
             <NodeDialog
                 open={isNodeDialogOpen}
                 onOpenChange={setIsNodeDialogOpen}
+                onSave={handleLinkNodes}
             />
         </div>
     );

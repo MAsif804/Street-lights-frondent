@@ -1,4 +1,4 @@
-import { format as formatDate } from "date-fns";
+import { format as formatDate, isValid } from "date-fns";
 import { useEffect, useState } from "react";
 import { Button } from "./button";
 import { Calendar } from "./calendar";
@@ -7,11 +7,20 @@ import { Popover, PopoverContent, PopoverTrigger } from "./popover";
 
 
 type DateInputProps = {
-    value?: Date;
+    // Accept loose inputs (display strings like "—", ISO strings, or null) and
+    // normalise internally, so a non-Date value never crashes `format`.
+    value?: Date | string | null;
     onChange?: (date: Date | undefined) => void;
     format?: string;
     fromDate?: Date;
     toDate?: Date;
+}
+
+/** Coerce whatever the caller passes into a valid Date, or undefined. */
+function toValidDate(value?: Date | string | null): Date | undefined {
+    if (!value) return undefined;
+    const date = value instanceof Date ? value : new Date(value);
+    return isValid(date) ? date : undefined;
 }
 
 export default function DateInput({ value, onChange, format = "MM/dd/yyyy", fromDate, toDate }: DateInputProps) {
@@ -19,7 +28,7 @@ export default function DateInput({ value, onChange, format = "MM/dd/yyyy", from
     const [isOpen, setIsOpen] = useState(false);
 
     useEffect(() => {
-        setSelectedDate(value);
+        setSelectedDate(toValidDate(value));
     }, [value]);
 
     const handleSelectDate = (date: Date | undefined) => {
@@ -36,7 +45,7 @@ export default function DateInput({ value, onChange, format = "MM/dd/yyyy", from
                     className={`w-full items-center justify-between rounded-[8px] border border-[#D2DAE1] bg-white px-[16px] py-[10px] text-[13px] font-normal leading-[20px] text-[#000] `}
                 >
                     <span className="text-[13px] font-normal leading-[20px] text-[#989FA4]">
-                        {selectedDate ? formatDate(selectedDate, format) : "DD/MM/YYYY"}
+                        {selectedDate && isValid(selectedDate) ? formatDate(selectedDate, format) : "DD/MM/YYYY"}
                     </span>
                     <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 20 20" fill="none">
                         <path
