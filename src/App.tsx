@@ -1,3 +1,4 @@
+import { useEffect, useState, type ReactNode } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
 
@@ -16,7 +17,6 @@ import AddNode from "./components/inventory/node/add-node";
 import Dashboard from "./pages/dashboard";
 import Scheduler from "./pages/scheduler";
 import AddGateway from "./components/inventory/gateway/add-gateway";
-import { useEffect, useState, type ReactNode } from "react";
 
 
 
@@ -32,11 +32,10 @@ function DeviceGuard({ children }: { children: ReactNode }) {
   const [isMobile, setIsMobile] = useState(false);
 
   useEffect(() => {
-    const checkDevice = () => {
-      const isSmallScreen = window.innerWidth < 1024; // Less than desktop screen width
-      const isMobileUA = /Mobi|Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-      setIsMobile(isSmallScreen || isMobileUA);
-    };
+    // Gate purely on viewport width. (An earlier navigator.userAgent check also
+    // matched the browser's device-emulation UA, which wrongly kept the block on
+    // at wide widths like 1120px while inspecting.)
+    const checkDevice = () => setIsMobile(window.innerWidth < 940);
 
     checkDevice();
     window.addEventListener("resize", checkDevice);
